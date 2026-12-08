@@ -1,0 +1,124 @@
+name: Infrastructure Automation (Ansible)
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'ansible/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'целевое окружение'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      playbook:
+        description: 'выполняемый плейбук'
+        required: true
+        default: 'site'
+        type: choice
+        options:
+          - site
+          - provision
+          - deploy
+          - verify
+      dry_run:
+        description: 'режим пробного запуска (--check --diff)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  # 1. статическая валидация плейбуков и шифрования секретов
+  validate-ansible:
+    name: validate playbooks and secrets
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout кода
+        uses: actions/checkout@v4
+
+      - name: установка python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: установка ansible
+        run: pip install ansible
+
+      - name: проверка целостности ansible vault (aes-256)
+        run: |
+          if ! head -n 1 ansible/group_vars/all/vault.yml | grep -q '^\$ANSIBLE_VAULT;'; then
+            echo "[-] критическая ошибка: ansible/group_vars/all/vault.yml не зашифрован!"
+            exit 1
+          fi
+          echo "[+] секреты зашифрованы корректно (vault header подтвержден)"
+
+      - name: проверка синтаксиса всех плейбуков
+        run: |
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/site.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/provision.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/deploy.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/verify.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+
+  # 2. применение инфраструктурного кода (configuration management)
+  apply-infrastructure:
+    name: apply infrastructure configuration
+    runs-on: ubuntu-latest
+    needs: [validate-ansible]
+    environment:
+      name: ${{ github.event.inputs.environment || 'staging' }}
+    concurrency:
+      group: infra-${{ github.event.inputs.environment || 'staging' }}
+      cancel-in-progress: false
+    steps:
+      - name: checkout кода
+        uses: actions/checkout@v4
+
+      - name: установка python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: установка ansible
+        run: pip install ansible
+
+      - name: подготовка пароля ansible vault
+        run: |
+          if [ -n "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" ]; then
+            echo "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > ansible/.vault_pass
+          else
+            cp ansible/.vault_pass.example ansible/.vault_pass
+          fi
+          chmod 0600 ansible/.vault_pass
+
+      - name: выполнение плейбука
+        env:
+          ANSIBLE_CONFIG: ./ansible/ansible.cfg
+        run: |
+          ENV_NAME="${{ github.event.inputs.environment || 'staging' }}"
+          PLAYBOOK_NAME="${{ github.event.inputs.playbook || 'site' }}"
+          EXTRA_ARGS=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            EXTRA_ARGS="--check --diff"
+          fi
+          echo "[*] запуск плейбука ${PLAYBOOK_NAME} для окружения ${ENV_NAME}..."
+          ansible-playbook \
+            -i "ansible/inventory/${ENV_NAME}.ini" \
+            "ansible/playbooks/${PLAYBOOK_NAME}.yml" \
+            --vault-password-file ansible/.vault_pass \
+            ${EXTRA_ARGS}
+
+      - name: автоматическая проверка доступности (smoke test)
+        if: ${{ github.event.inputs.dry_run != true }}
+        env:
+          ANSIBLE_CONFIG: ./ansible/ansible.cfg
+        run: |
+          ENV_NAME="${{ github.event.inputs.environment || 'staging' }}"
+          echo "[*] запуск smoke-тестов доступности сервиса..."
+          ansible-playbook \
+            -i "ansible/inventory/${ENV_NAME}.ini" \
+            ansible/playbooks/verify.yml \
+            --vault-password-file ansible/.vault_pass

@@ -104,6 +104,38 @@ jobs:
       - name: аудит dockerfile и docker-compose
         run: python scripts/container_check.py
 
+  # 4b. проверка синтаксиса и секретов ansible (лр7)
+  ansible-check:
+    name: ansible syntax and vault check
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout кода
+        uses: actions/checkout@v4
+
+      - name: установка python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: установка ansible
+        run: pip install ansible
+
+      - name: проверка отсутствия незашифрованных секретов в vault.yml
+        run: |
+          if ! head -n 1 ansible/group_vars/all/vault.yml | grep -q '^\$ANSIBLE_VAULT;'; then
+            echo "[-] ошибка: ansible/group_vars/all/vault.yml не зашифрован!"
+            exit 1
+          fi
+          echo "[+] vault.yml зашифрован корректно (ansible vault aes-256)"
+
+      - name: проверка синтаксиса плейбуков ansible
+        run: |
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/site.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/provision.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/deploy.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+          ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/verify.yml --syntax-check --vault-password-file ansible/.vault_pass.example
+
+
   # 5. запуск unit и интеграционных тестов с тестовой бд
   tests:
     name: unit & integration tests
@@ -159,7 +191,7 @@ jobs:
   scan-image:
     name: container vulnerability scan (trivy)
     runs-on: ubuntu-latest
-    needs: [tests, migrations, backup-restore, secret-scan]
+    needs: [tests, migrations, backup-restore, secret-scan, ansible-check]
     steps:
       - name: checkout кода
         uses: actions/checkout@v4

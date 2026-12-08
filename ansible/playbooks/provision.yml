@@ -1,0 +1,16 @@
+---
+# плейбук первоначальной подготовки чистой linux-машины (пункт 3 лр7)
+# применение: ansible-playbook -i inventory/staging.ini playbooks/provision.yml
+
+- name: подготовка чистой linux-машины (базовый уровень)
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  roles:
+    - role: common
+      tags: [common]
+    - role: security
+      tags: [security]
+    - role: docker
+      tags: [docker]

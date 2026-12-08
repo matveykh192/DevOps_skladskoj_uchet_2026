@@ -1,0 +1,12 @@
+---
+# плейбук обновления и развертывания приложения в существующей инфраструктуре (лр7)
+# применение: ansible-playbook -i inventory/staging.ini playbooks/deploy.yml -e app_image_tag=v1.1.0
+
+- name: развертывание приложения и проверка релиза
+  hosts: all
+  become: yes
+  gather_facts: no
+
+  roles:
+    - role: app
+      tags: [app]

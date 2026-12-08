@@ -1,0 +1,12 @@
+---
+# обработчики событий роли app
+
+- name: перезапуск приложения
+  ansible.builtin.command:
+    cmd: "docker compose -p warehouse-{{ env_name }} -f {{ app_base_dir }}/docker-compose.yml restart app"
+  changed_when: true
+
+- name: перезапуск nginx
+  ansible.builtin.command:
+    cmd: "docker compose -p warehouse-{{ env_name }} -f {{ app_base_dir }}/docker-compose.yml restart nginx"
+  changed_when: true

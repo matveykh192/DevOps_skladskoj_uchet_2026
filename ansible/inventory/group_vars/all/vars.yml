@@ -1,0 +1,56 @@
+---
+# общие параметры инфраструктуры для всех серверов (лр7)
+
+# системные настройки
+system_timezone: "Europe/Moscow"
+system_locale: "en_US.UTF-8"
+
+# базовые пакеты для чистой linux-машины
+common_packages:
+  - sudo
+  - curl
+  - ca-certificates
+  - gnupg
+  - ufw
+  - git
+  - htop
+  - jq
+  - python3
+  - python3-pip
+  - python3-venv
+  - net-tools
+
+# системный непривилегированный пользователь для приложения (из 4 лабы)
+app_user: "appuser"
+app_group: "appuser"
+app_user_uid: 10001
+app_group_gid: 10001
+
+# учетная запись для деплоя и автоматизации (из 6 лабы)
+deploy_user: "deploy"
+
+# пути на сервере
+app_base_dir: "/opt/warehouse"
+app_config_dir: "{{ app_base_dir }}/config"
+app_data_dir: "{{ app_base_dir }}/data"
+app_backup_dir: "{{ app_base_dir }}/backups"
+
+# права доступа к каталогам
+dir_permissions: "0750"
+file_permissions: "0640"
+
+# настройки docker
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# настройки ssh hardening
+ssh_port: 22
+ssh_permit_root_login: "no"
+ssh_password_authentication: "yes" # для демо на vm можно yes, в боевом окружении no
+
+# имя базового образа в registry
+app_registry_image: "ghcr.io/matveykh192/devops_skladskoj_uchet_2026"

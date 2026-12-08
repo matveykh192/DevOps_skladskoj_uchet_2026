@@ -1,0 +1,36 @@
+---
+# плейбук автоматической проверки состояния и доступности сервиса (smoke test)
+# применение: ansible-playbook -i inventory/staging.ini playbooks/verify.yml
+
+- name: аудит и проверка доступности приложения
+  hosts: all
+  become: no
+  gather_facts: no
+
+  tasks:
+    - name: проверка доступности порта приложения
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ app_port }}"
+        timeout: 10
+
+    - name: опрос эндпоинта /health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/health"
+        status_code: 200
+      register: h_res
+
+    - name: опрос эндпоинта /version
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/version"
+        status_code: 200
+      register: v_res
+
+    - name: вывод отчета о состоянии инфраструктуры
+      ansible.builtin.debug:
+        msg:
+          - "окружение: {{ env_name }}"
+          - "статус healthcheck: {{ h_res.json.status }}"
+          - "статус бд: {{ h_res.json.database }}"
+          - "работающая версия: {{ v_res.json.version }}"
+          - "commit sha: {{ v_res.json.commit_sha }}"

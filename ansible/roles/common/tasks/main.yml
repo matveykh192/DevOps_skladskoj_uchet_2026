@@ -1,0 +1,38 @@
+---
+# подготовка чистой linux-машины: базовые пакеты, таймзона, локаль
+
+- name: обновление кэша пакетов apt
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  tags: [common, packages]
+
+- name: установка базовых системных утилит
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+  tags: [common, packages]
+
+- name: настройка часового пояса сервера
+  community.general.timezone:
+    name: "{{ system_timezone }}"
+  notify: перезапуск cron
+  tags: [common, timezone]
+
+- name: генерация локалей системы
+  community.general.locale_gen:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - en_US.UTF-8
+    - ru_RU.UTF-8
+  tags: [common, locale]
+
+- name: установка локали по умолчанию
+  ansible.builtin.lineinfile:
+    path: /etc/default/locale
+    regexp: '^LANG='
+    line: "LANG={{ system_locale }}"
+    create: yes
+    mode: "0644"
+  tags: [common, locale]

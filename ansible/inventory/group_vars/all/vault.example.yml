@@ -1,0 +1,9 @@
+---
+# пример секретных параметров для демонстрации структуры (лр7)
+# в репозитории этот файл шифруется утилитой ansible-vault в vault.yml:
+# ansible-vault encrypt ansible/group_vars/all/vault.yml
+
+vault_db_user: "warehouse_db_user"
+vault_db_password: "super_secure_vault_password_2026"
+vault_secret_key: "vault-generated-jwt-secret-key-change-me"
+vault_registry_token: "ghp_mock_token_for_registry_access_1234567890"

@@ -1,0 +1,83 @@
+---
+# настройка безопасности: пользователи, ssh hardening, firewall ufw
+
+- name: создание системной группы приложения
+  ansible.builtin.group:
+    name: "{{ app_group }}"
+    gid: "{{ app_group_gid }}"
+    system: yes
+    state: present
+  tags: [security, users]
+
+- name: создание системного непривилегированного пользователя appuser
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    uid: "{{ app_user_uid }}"
+    group: "{{ app_group }}"
+    system: yes
+    shell: /usr/sbin/nologin
+    create_home: no
+    state: present
+  tags: [security, users]
+
+- name: создание сервисного пользователя deploy для автоматизации cd
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: yes
+    create_home: yes
+    state: present
+  tags: [security, users]
+
+- name: создание каталога sudoers.d при его отсутствии
+  ansible.builtin.file:
+    path: /etc/sudoers.d
+    state: directory
+    mode: "0750"
+  tags: [security, users]
+
+- name: настройка беспарольного sudo для пользователя deploy
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ deploy_user }}"
+    content: "{{ deploy_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: "visudo -cf %s"
+  when: ansible_facts.packages['sudo'] is defined or ansible_check_mode is not defined
+  ignore_errors: yes
+  tags: [security, users]
+
+- name: применение безопасного шаблона конфигурации sshd
+  ansible.builtin.template:
+    src: sshd_config.j2
+    dest: /etc/ssh/sshd_config
+    mode: "0600"
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: перезапуск sshd
+  tags: [security, ssh]
+
+- name: установка политики ufw по умолчанию - запрет входящих соединений
+  community.general.ufw:
+    direction: incoming
+    default: deny
+  tags: [security, firewall]
+
+- name: установка политики ufw по умолчанию - разрешение исходящих соединений
+  community.general.ufw:
+    direction: outgoing
+    default: allow
+  tags: [security, firewall]
+
+- name: открытие только необходимых сетевых портов в firewall
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port | string }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop: "{{ firewall_allowed_ports }}"
+  tags: [security, firewall]
+
+- name: включение межсетевого экрана ufw
+  community.general.ufw:
+    state: enabled
+  tags: [security, firewall]

@@ -1,0 +1,7 @@
+---
+# обработчики событий роли common
+
+- name: перезапуск cron
+  ansible.builtin.service:
+    name: cron
+    state: restarted
