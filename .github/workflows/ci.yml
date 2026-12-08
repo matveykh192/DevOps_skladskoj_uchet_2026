@@ -135,6 +135,22 @@ jobs:
           ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/deploy.yml --syntax-check --vault-password-file ansible/.vault_pass.example
           ansible-playbook -i ansible/inventory/staging.ini ansible/playbooks/verify.yml --syntax-check --vault-password-file ansible/.vault_pass.example
 
+  # 4c. проверка конфигурации наблюдаемости (лр8)
+  observability-check:
+    name: observability config check
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout кода
+        uses: actions/checkout@v4
+
+      - name: установка python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: проверка конфигов prometheus, grafana и runbook
+        run: python scripts/check_observability.py
+
 
   # 5. запуск unit и интеграционных тестов с тестовой бд
   tests:
@@ -191,7 +207,7 @@ jobs:
   scan-image:
     name: container vulnerability scan (trivy)
     runs-on: ubuntu-latest
-    needs: [tests, migrations, backup-restore, secret-scan, ansible-check]
+    needs: [tests, migrations, backup-restore, secret-scan, ansible-check, observability-check]
     steps:
       - name: checkout кода
         uses: actions/checkout@v4

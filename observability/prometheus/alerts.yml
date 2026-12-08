@@ -1,0 +1,57 @@
+# правила обнаружения проблем (alerting rules) для prometheus (требование 8 лр8)
+groups:
+  - name: warehouse_alerts
+    rules:
+      - alert: WarehouseAppDown
+        expr: up{job="warehouse-app"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Сервис складского учета недоступен"
+          description: "Экземпляр приложения warehouse-app не отвечает на /metrics более 15 секунд."
+
+      - alert: WarehouseDatabaseDisconnected
+        expr: warehouse_db_connected == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Потеряно подключение к базе данных PostgreSQL"
+          description: "Метрика warehouse_db_connected равна 0. Проверьте контейнер db и параметры подключения."
+
+      - alert: WarehouseHighErrorRate
+        expr: sum(rate(warehouse_http_errors_total{status_code=~"5.."}[1m])) > 0.05
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокий уровень серверных ошибок 5xx"
+          description: "Интенсивность ответов 5xx превышает порог 0.05 req/s."
+
+      - alert: WarehouseHighLatency
+        expr: histogram_quantile(0.95, sum(rate(warehouse_http_request_duration_seconds_bucket[2m])) by (le)) > 1.0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Рост времени ответа приложения (p95 > 1s)"
+          description: "95-й перцентиль времени ответа превышает 1 секунду."
+
+      - alert: WarehouseHighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) > 0.85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокое потребление оперативной памяти на узле (> 85%)"
+          description: "Свободной оперативной памяти осталось менее 15%."
+
+      - alert: WarehouseLowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.15
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Мало свободного места на диске (< 15%)"
+          description: "На корневом разделе осталось менее 15% свободного места."

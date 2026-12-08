@@ -29,3 +29,8 @@
 /ansible/roles/ @matveykh192
 /ansible/group_vars/ @matveykh192
 
+# конфигурация наблюдаемости и инструкции реагирования (лр8)
+/observability/ @matveykh192
+/docker-compose.observability.yml @matveykh192
+/docs/RUNBOOK.md @matveykh192
+
