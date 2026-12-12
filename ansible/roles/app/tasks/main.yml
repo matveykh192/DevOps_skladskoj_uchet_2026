@@ -1,0 +1,135 @@
+---
+# развертывание приложения, шаблоны конфигураций, запуск и post-deploy проверка (smoke test)
+
+- name: создание рабочих каталогов приложения
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "{{ dir_permissions }}"
+  loop:
+    - "{{ app_base_dir }}"
+    - "{{ app_config_dir }}"
+    - "{{ app_data_dir }}"
+    - "{{ app_backup_dir }}"
+  tags: [app, directories]
+
+- name: генерация файла переменных окружения .env
+  ansible.builtin.template:
+    src: .env.j2
+    dest: "{{ app_base_dir }}/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0600"
+  notify: перезапуск приложения
+  tags: [app, config]
+
+- name: генерация файла конфигурации nginx
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ app_config_dir }}/nginx.conf"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "{{ file_permissions }}"
+  notify: перезапуск nginx
+  tags: [app, config]
+
+- name: генерация спецификации docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ app_base_dir }}/docker-compose.yml"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "{{ file_permissions }}"
+  notify: перезапуск приложения
+  tags: [app, config]
+
+- name: получение проверенного docker-образа из registry (без пересборки)
+  ansible.builtin.command:
+    cmd: "docker pull {{ app_registry_image }}:{{ app_image_tag }}"
+  register: pull_result
+  changed_when: "'Downloaded newer image' in pull_result.stdout or 'Pull complete' in pull_result.stdout"
+  tags: [app, deploy]
+
+- name: запуск контейнеров приложения через docker compose
+  ansible.builtin.command:
+    cmd: "docker compose -p warehouse-{{ env_name }} -f {{ app_base_dir }}/docker-compose.yml up -d"
+  register: compose_up_result
+  changed_when: "'Started' in compose_up_result.stdout or 'Recreated' in compose_up_result.stdout"
+  tags: [app, deploy]
+
+- name: ожидание готовности базы данных перед накатом миграций
+  ansible.builtin.command:
+    cmd: "docker compose -p warehouse-{{ env_name }} -f {{ app_base_dir }}/docker-compose.yml exec -T db pg_isready -U {{ vault_db_user | default(db_user) }} -d {{ db_name }}"
+  register: db_ready
+  until: db_ready.rc == 0
+  retries: 15
+  delay: 2
+  changed_when: false
+  tags: [app, migrations]
+
+- name: накат миграций схемы базы данных alembic
+  ansible.builtin.command:
+    cmd: "docker compose -p warehouse-{{ env_name }} -f {{ app_base_dir }}/docker-compose.yml exec -T -e WAREHOUSE_ALLOW_MIGRATE=YES_I_HAVE_A_BACKUP app alembic upgrade head"
+  register: alembic_result
+  changed_when: "'Running upgrade' in alembic_result.stdout"
+  tags: [app, migrations]
+
+- name: ожидание открытия внешнего сетевого порта приложения
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ app_port }}"
+    timeout: 30
+    delay: 2
+  tags: [app, smoke_test]
+
+# автоматическая проверка доступности приложения после настройки (пункт 10 лр7)
+- name: smoke-test 1 - проверка служебного адреса /health
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/health"
+    status_code: 200
+    return_content: yes
+  register: health_response
+  failed_when: >
+    health_response.status != 200 or
+    health_response.json.status != 'healthy' or
+    health_response.json.database != 'connected'
+  retries: 10
+  delay: 2
+  until: health_response.status == 200
+  tags: [app, smoke_test]
+
+- name: вывод подтверждения статуса healthcheck
+  ansible.builtin.debug:
+    msg: "healthcheck пройден успешно: база данных подключена (status=healthy)"
+  tags: [app, smoke_test]
+
+- name: smoke-test 2 - проверка версии приложения /version
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/version"
+    status_code: 200
+    return_content: yes
+  register: version_response
+  failed_when: >
+    version_response.status != 200 or
+    version_response.json.status != 'ok'
+  tags: [app, smoke_test]
+
+- name: вывод подтверждения версии приложения
+  ansible.builtin.debug:
+    msg: "версия подтверждена: tag={{ version_response.json.version }}, env={{ version_response.json.environment }}"
+  tags: [app, smoke_test]
+
+- name: smoke-test 3 - проверка основного пользовательского сценария (/materials/)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/materials/"
+    status_code: 200
+  register: materials_response
+  failed_when: materials_response.status != 200
+  tags: [app, smoke_test]
+
+- name: вывод подтверждения доступности api каталога материалов
+  ansible.builtin.debug:
+    msg: "пользовательский api доступен, инфраструктура готова к эксплуатации"
+  tags: [app, smoke_test]

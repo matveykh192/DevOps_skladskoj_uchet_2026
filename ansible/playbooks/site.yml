@@ -1,0 +1,25 @@
+---
+# главный мастер-плейбук настройки инфраструктуры и развертывания (лр7)
+# применение: ansible-playbook -i inventory/staging.ini playbooks/site.yml --vault-password-file .vault_pass
+
+- name: полная настройка целевых серверов и развертывание приложения
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  roles:
+    # 1. базовые утилиты, таймзона, локаль (пункт 3)
+    - role: common
+      tags: [common]
+
+    # 2. пользователи, ssh hardening, firewall ufw (пункт 4)
+    - role: security
+      tags: [security]
+
+    # 3. установка и запуск docker ce + compose (пункт 4)
+    - role: docker
+      tags: [docker]
+
+    # 4. каталоги, шаблоны конфигов, запуск и smoke-тесты (пункты 4, 5, 7, 10)
+    - role: app
+      tags: [app]

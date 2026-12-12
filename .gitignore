@@ -44,3 +44,8 @@ lr3_migration_sources.zip
 deploy/.deploy.lock
 deploy/.last_successful_release
 deploy/releases.log
+
+# секреты ansible vault
+ansible/.vault_pass
+*.vault_pass
+!ansible/.vault_pass.example

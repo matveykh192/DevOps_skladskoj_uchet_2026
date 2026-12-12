@@ -1,0 +1,7 @@
+---
+# обработчики событий роли security
+
+- name: перезапуск sshd
+  ansible.builtin.service:
+    name: ssh
+    state: restarted

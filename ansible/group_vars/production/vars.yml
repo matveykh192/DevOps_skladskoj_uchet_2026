@@ -1,0 +1,26 @@
+---
+# специфичные параметры для боевого окружения (production)
+
+env_name: "production"
+app_port: 80
+app_image_tag: "v1.1.0" # в продакшене строго фиксированный релизный тег
+
+# настройки базы данных
+db_name: "warehouse_prod_db"
+db_user: "warehouse_prod_user"
+
+# уровень логирования (отладка выключена)
+app_debug: "false"
+log_level: "info"
+
+# повышенные ограничения ресурсов для production
+db_cpu_limit: "1.5"
+db_memory_limit: "1024M"
+app_cpu_limit: "1.0"
+app_memory_limit: "1024M"
+
+# разрешенные порты firewall
+firewall_allowed_ports:
+  - { port: "{{ ssh_port }}", proto: "tcp", comment: "ssh" }
+  - { port: 80, proto: "tcp", comment: "http" }
+  - { port: 443, proto: "tcp", comment: "https" }

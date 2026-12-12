@@ -23,3 +23,9 @@
 
 # пайплайны непрерывной интеграции (CI)
 /.github/ @matveykh192
+
+# инфраструктурный код ansible (роли, шаблоны, плейбуки, секреты) (пункт 13 лр7)
+/ansible/ @matveykh192
+/ansible/roles/ @matveykh192
+/ansible/group_vars/ @matveykh192
+

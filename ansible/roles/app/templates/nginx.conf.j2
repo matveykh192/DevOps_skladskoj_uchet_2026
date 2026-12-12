@@ -1,0 +1,46 @@
+# конфигурация nginx для окружения {{ env_name }}
+# сгенерировано шаблонизатором jinja2
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+
+    # ограничение частоты запросов
+    limit_req_zone $binary_remote_addr zone={{ env_name }}_limit:10m rate=40r/s;
+
+    upstream app_backend {
+        server app:8000;
+        keepalive 16;
+    }
+
+    server {
+        listen 80;
+        server_name localhost;
+
+        add_header X-Served-By "warehouse-{{ env_name }}" always;
+
+        location / {
+            limit_req zone={{ env_name }}_limit burst=20 nodelay;
+
+            proxy_pass http://app_backend;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 15s;
+            proxy_send_timeout 15s;
+        }
+
+        # адрес для проверки работоспособности самого прокси
+        location /nginx-health {
+            access_log off;
+            return 200 "healthy\n";
+        }
+    }
+}

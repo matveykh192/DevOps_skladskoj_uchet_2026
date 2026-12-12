@@ -1,0 +1,25 @@
+---
+# специфичные параметры для предэксплуатационного окружения (staging)
+
+env_name: "staging"
+app_port: 8080
+app_image_tag: "latest"
+
+# настройки базы данных
+db_name: "warehouse_staging_db"
+db_user: "warehouse_staging_user"
+
+# уровень логирования и отладка
+app_debug: "true"
+log_level: "debug"
+
+# ограничения ресурсов для контейнеров staging
+db_cpu_limit: "0.75"
+db_memory_limit: "512M"
+app_cpu_limit: "0.5"
+app_memory_limit: "512M"
+
+# разрешенные ip для firewall
+firewall_allowed_ports:
+  - { port: "{{ ssh_port }}", proto: "tcp", comment: "ssh" }
+  - { port: "{{ app_port }}", proto: "tcp", comment: "staging web" }

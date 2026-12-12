@@ -1,0 +1,27 @@
+# безопасная конфигурация ssh-сервера (ansible template)
+# сгенерировано автоматически для проекта складского учета
+
+Port {{ ssh_port }}
+Protocol 2
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+# безопасность авторизации
+PermitRootLogin {{ ssh_permit_root_login }}
+PubkeyAuthentication yes
+PasswordAuthentication {{ ssh_password_authentication }}
+PermitEmptyPasswords no
+ChallengeResponseAuthentication no
+
+# таймауты и сессии
+ClientAliveInterval 300
+ClientAliveCountMax 2
+MaxAuthTries 4
+LoginGraceTime 60
+
+# ограничение пересылки портов и x11
+X11Forwarding no
+AllowTcpForwarding yes
+
+# sftp подсистема
+Subsystem sftp /usr/lib/openssh/sftp-server

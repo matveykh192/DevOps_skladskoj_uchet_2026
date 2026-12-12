@@ -1,7 +1,7 @@
 # Project verification workflow. GNU Make on Windows/Linux.
 COMPOSE = docker compose
 TEST_COMPOSE = $(COMPOSE) -p warehouse-lr3-test -f docker-compose.test.yml
-.PHONY: help setup up down run test test-unit test-integration quality sast verify migrate backup restore restore-main backup-demo restore-demo backup-check test-clean container-check migration-check restore-new-volume deploy rollback staging-up staging-down staging-check
+.PHONY: help setup up down run test test-unit test-integration quality sast verify migrate backup restore restore-main backup-demo restore-demo backup-check test-clean container-check migration-check restore-new-volume deploy rollback staging-up staging-down staging-check ansible-check ansible-provision ansible-deploy ansible-verify ansible-drift-test
 
 help:
 	@echo "setup up down run test test-unit test-integration quality sast verify migrate backup restore restore-main backup-demo restore-demo backup-check test-clean container-check restore-new-volume"
@@ -100,3 +100,28 @@ staging-down:
 
 staging-check:
 	python scripts/deploy.py --check-only --port $(PORT)
+
+# команды управления конфигурацией и инфраструктурой ansible (лр7)
+ENV ?= staging
+PLAYBOOK ?= site
+VAULT_PASS ?= ansible/.vault_pass.example
+
+ansible-check:
+	@echo "проверка синтаксиса плейбуков ansible..."
+	ansible-playbook -i ansible/inventory/$(ENV).ini ansible/playbooks/site.yml --syntax-check --vault-password-file $(VAULT_PASS)
+	ansible-playbook -i ansible/inventory/$(ENV).ini ansible/playbooks/provision.yml --syntax-check --vault-password-file $(VAULT_PASS)
+	ansible-playbook -i ansible/inventory/$(ENV).ini ansible/playbooks/deploy.yml --syntax-check --vault-password-file $(VAULT_PASS)
+	ansible-playbook -i ansible/inventory/$(ENV).ini ansible/playbooks/verify.yml --syntax-check --vault-password-file $(VAULT_PASS)
+
+ansible-provision:
+	bash ansible/scripts/run_ansible.sh $(ENV) provision
+
+ansible-deploy:
+	bash ansible/scripts/run_ansible.sh $(ENV) deploy -e app_image_tag=$(TAG)
+
+ansible-verify:
+	bash ansible/scripts/run_ansible.sh $(ENV) verify
+
+ansible-drift-test:
+	bash ansible/scripts/test_drift_and_recovery.sh $(ENV)
+

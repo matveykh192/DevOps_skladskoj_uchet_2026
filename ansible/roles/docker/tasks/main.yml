@@ -1,0 +1,56 @@
+---
+# установка и настройка docker ce и compose plugin
+
+- name: создание каталога для gpg-ключей apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+  tags: [docker]
+
+- name: скачивание официального gpg-ключа docker
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+    force: no
+  tags: [docker]
+
+- name: добавление официального репозитория docker apt
+  ansible.builtin.apt_repository:
+    repo: "deb [arch={{ ansible_architecture | default('amd64') }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release | default('jammy') }} stable"
+    state: present
+    filename: docker
+  tags: [docker]
+
+- name: установка пакетов docker ce и compose plugin
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    state: present
+    update_cache: yes
+  tags: [docker]
+
+- name: настройка параметров демона docker через шаблон daemon.json
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  notify: перезапуск docker
+  tags: [docker]
+
+- name: включение и запуск службы docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: yes
+  tags: [docker]
+
+- name: добавление пользователей deploy и appuser в группу docker
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: yes
+  loop:
+    - "{{ deploy_user }}"
+    - "{{ app_user }}"
+  tags: [docker]
