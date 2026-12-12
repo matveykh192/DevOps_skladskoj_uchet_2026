@@ -149,6 +149,13 @@ def check_staging_health(host_port):
         raise DeployError("основной сценарий (/materials) вернул некорректный формат данных")
     print(f"  [PASS] основной пользовательский сценарий работает (материалов в базе: {len(mat_data)})")
 
+    # проверка 5: доступность метрик наблюдаемости /metrics (пункт 14 лр8)
+    metrics_url = f"http://127.0.0.1:{host_port}/metrics"
+    metrics_body = wait_for_service(metrics_url, expected_code=200)
+    if "warehouse_http_requests_total" not in metrics_body or "warehouse_db_connected" not in metrics_body:
+        raise DeployError("эндпоинт /metrics не содержит обязательных метрик наблюдаемости")
+    print("  [PASS] метрики наблюдаемости (/metrics) доступны")
+
 
 def deploy(tag, registry_image=None, host_port="8080", simulate_error=None):
     print("=================================================================")

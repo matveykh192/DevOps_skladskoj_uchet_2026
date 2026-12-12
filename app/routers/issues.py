@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -5,10 +6,12 @@ from datetime import datetime
 from app.database import get_db
 from app.models import Issue, IssueItem, Material, User
 from app.auth import get_current_user
+from app.observability import STOCK_OPERATIONS_TOTAL
 from pydantic import BaseModel, Field
 from typing import List
 
 router = APIRouter(prefix="/issues", tags=["Issues"])
+logger = logging.getLogger("warehouse.issues")
 
 
 class IssueItemInput(BaseModel):
@@ -79,6 +82,7 @@ async def create_issue(
 
         current_qty = float(material.quantity or 0)
         if current_qty < item.quantity:
+            STOCK_OPERATIONS_TOTAL.labels(operation="issue", result="error").inc()
             raise HTTPException(
                 status_code=400,
                 detail=f"Недостаточно материала «{material.name}». "
@@ -101,6 +105,14 @@ async def create_issue(
         material.quantity = float(material.quantity or 0) - float(qty)
 
     await db.commit()
+    STOCK_OPERATIONS_TOTAL.labels(operation="issue", result="success").inc()
+    logger.info(
+        "оформлен расход %s (подразделение: %s, позиций: %s)",
+        new_issue.issue_number,
+        new_issue.department,
+        len(data.items),
+        extra={"event_type": "stock_issue", "path": "/issues/", "method": "POST", "result": "success"},
+    )
     return {"message": "Расход оформлен", "id": new_issue.id}
 
 

@@ -1,7 +1,7 @@
 # Project verification workflow. GNU Make on Windows/Linux.
 COMPOSE = docker compose
 TEST_COMPOSE = $(COMPOSE) -p warehouse-lr3-test -f docker-compose.test.yml
-.PHONY: help setup up down run test test-unit test-integration quality sast verify migrate backup restore restore-main backup-demo restore-demo backup-check test-clean container-check migration-check restore-new-volume deploy rollback staging-up staging-down staging-check ansible-check ansible-provision ansible-deploy ansible-verify ansible-drift-test
+.PHONY: help setup up down run test test-unit test-integration quality sast verify migrate backup restore restore-main backup-demo restore-demo backup-check test-clean container-check migration-check restore-new-volume deploy rollback staging-up staging-down staging-check ansible-check ansible-provision ansible-deploy ansible-verify ansible-drift-test obs-up obs-down obs-check
 
 help:
 	@echo "setup up down run test test-unit test-integration quality sast verify migrate backup restore restore-main backup-demo restore-demo backup-check test-clean container-check restore-new-volume"
@@ -124,4 +124,14 @@ ansible-verify:
 
 ansible-drift-test:
 	bash ansible/scripts/test_drift_and_recovery.sh $(ENV)
+
+# команды стека наблюдаемости (лр8)
+obs-up: container-check
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+
+obs-down:
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.observability.yml down
+
+obs-check:
+	python scripts/check_observability.py
 

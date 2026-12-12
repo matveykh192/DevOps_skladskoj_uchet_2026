@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -5,10 +6,12 @@ from datetime import datetime
 from app.database import get_db
 from app.models import Receipt, ReceiptItem, Material, Supplier, User
 from app.auth import get_current_user
+from app.observability import STOCK_OPERATIONS_TOTAL
 from pydantic import BaseModel, Field
 from typing import List
 
 router = APIRouter(prefix="/receipts", tags=["Receipts"])
+logger = logging.getLogger("warehouse.receipts")
 
 
 class ReceiptItemInput(BaseModel):
@@ -119,6 +122,13 @@ async def create_receipt(
         material.quantity = float(material.quantity or 0) + float(item_data.quantity)
 
     await db.commit()
+    STOCK_OPERATIONS_TOTAL.labels(operation="receipt", result="success").inc()
+    logger.info(
+        "оформлено поступление %s (позиций: %s)",
+        new_receipt.receipt_number,
+        len(data.items),
+        extra={"event_type": "stock_receipt", "path": "/receipts/", "method": "POST", "result": "success"},
+    )
     return {"message": "Поступление оформлено", "id": new_receipt.id}
 
 
